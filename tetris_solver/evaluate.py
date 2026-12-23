@@ -19,11 +19,13 @@ class Weights:
 
 
 def row_transitions(board):
-    total = 0
     w = board.width
+    mask = (1 << (w + 1)) - 1
+    wall = 1 | (1 << (w + 1))
+    total = 0
     for r in board.rows:
-        padded = (r << 1) | 1 | (1 << (w + 1))
-        total += bin((padded ^ (padded >> 1)) & ((1 << (w + 1)) - 1)).count("1")
+        p = (r << 1) | wall
+        total += ((p ^ (p >> 1)) & mask).bit_count()
     return total
 
 
@@ -31,33 +33,37 @@ def col_transitions(board):
     total = 0
     prev = 0
     for r in board.rows:
-        total += bin(r ^ prev).count("1")
+        total += (r ^ prev).bit_count()
         prev = r
-    return total + bin(board.full ^ prev).count("1")
+    return total + (board.full ^ prev).bit_count()
 
 
 def holes(board):
     total = 0
     cover = 0
     for r in board.rows:
-        total += bin(cover & ~r).count("1")
+        total += (cover & ~r).bit_count()
         cover |= r
     return total
 
 
 def wells(board):
+    w, full = board.width, board.full
+    edge = 1 << (w - 1)
+    depth = [0] * w
     total = 0
-    w = board.width
-    for x in range(w):
-        depth = 0
-        for r in board.rows:
-            left = x == 0 or r >> (x - 1) & 1
-            right = x == w - 1 or r >> (x + 1) & 1
-            if not r >> x & 1 and left and right:
-                depth += 1
-                total += depth
-            else:
-                depth = 0
+    active = 0
+    for r in board.rows:
+        wm = ~r & full & ((r << 1) | 1) & ((r >> 1) | edge)
+        if not (wm | active):
+            continue
+        for x in range(w):
+            if wm >> x & 1:
+                depth[x] += 1
+                total += depth[x]
+            elif active >> x & 1:
+                depth[x] = 0
+        active = wm
     return total
 
 
@@ -65,15 +71,15 @@ def features(board, piece_cells, move, lines):
     top = min(y for _, y in piece_cells)
     bottom = max(y for _, y in piece_cells)
     landing = board.height - (move.y + (top + bottom) / 2)
-    return [
+    return (
         landing,
         lines,
         row_transitions(board),
         col_transitions(board),
         holes(board),
         wells(board),
-    ]
+    )
 
 
 def score(board, piece_cells, move, lines, weights):
-    return sum(f * w for f, w in zip(features(board, piece_cells, move, lines), weights.as_list()))
+    return sum(f * w for f, w in zip(features(board, piece_cells, move, lines), weights))

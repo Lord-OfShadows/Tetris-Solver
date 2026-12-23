@@ -9,11 +9,12 @@ class Move:
 
 
 def legal_moves(board, piece):
-    for r, cells in enumerate(piece.rotations):
-        w = max(x for x, _ in cells) + 1
+    surf = board.surface()
+    for r, bottom in enumerate(piece.bottoms):
+        w = len(bottom)
         for ox in range(board.width - w + 1):
-            y = board.drop_y(cells, ox)
-            if y is not None:
+            y = min(surf[ox + c] - 1 - b for c, b in enumerate(bottom))
+            if y >= 0:
                 yield Move(r, ox, y)
 
 

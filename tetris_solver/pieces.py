@@ -29,6 +29,7 @@ def _normalize(cells):
 class Piece:
     name: str
     rotations: tuple
+    bottoms: tuple = ()
 
     @classmethod
     def from_rows(cls, name, rows):
@@ -39,7 +40,11 @@ class Piece:
             if n not in rots:
                 rots.append(n)
             cells = _rotate(cells)
-        return cls(name, tuple(rots))
+        bottoms = tuple(
+            tuple(max(y for x, y in r if x == c) for c in range(max(x for x, _ in r) + 1))
+            for r in rots
+        )
+        return cls(name, tuple(rots), bottoms)
 
 
 PIECES = {name: Piece.from_rows(name, rows) for name, rows in SHAPES.items()}

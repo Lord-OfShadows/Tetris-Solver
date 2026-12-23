@@ -47,12 +47,20 @@ class Board:
         self.rows = [0] * n + kept
         return n
 
+    def surface(self):
+        return [self.height - h for h in self.column_heights()]
+
     def column_heights(self):
         heights = [0] * self.width
-        for x in range(self.width):
-            for y in range(self.height):
-                if self.rows[y] >> x & 1:
-                    heights[x] = self.height - y
+        unseen = self.full
+        for y, r in enumerate(self.rows):
+            hit = r & unseen
+            if hit:
+                unseen &= ~hit
+                for x in range(self.width):
+                    if hit >> x & 1:
+                        heights[x] = self.height - y
+                if not unseen:
                     break
         return heights
 
