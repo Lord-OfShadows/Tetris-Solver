@@ -1,5 +1,7 @@
 # Tetris Solver
 
+<p align="center"><img src="docs/demo.gif" alt="The solver playing, including a T-spin" width="540"></p>
+
 A Tetris-playing AI in pure Python (no dependencies). It searches every placement the current piece
 can reach (shifts, soft drops and SRS rotations with wall kicks, so tucks and T-spins included),
 scores each with a weighted feature heuristic (Dellacherie / El-Tetris features), and optionally
@@ -14,6 +16,7 @@ python -m tetris_solver --headless --lookahead         # use the next-piece prev
 python -m tetris_solver --headless --weights=-4.5,3.4,-3.2,-9.3,-7.9,-3.4
 python -m tetris_solver.tune --generations 10          # tune weights with the cross-entropy method
 python -m pytest                                       # tests
+python tools/make_demo.py                              # re-render docs/demo.gif (needs Pillow)
 ```
 
 In the window: Space plays/pauses, → steps one piece, R restarts. The speed slider's last notch
