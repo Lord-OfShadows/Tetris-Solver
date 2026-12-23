@@ -9,13 +9,17 @@ from .solver import Solver
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="tetris_solver", description="Watch the AI play Tetris.")
+    p.add_argument("--headless", action="store_true", help="run without the window and print stats")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--pieces", type=int, default=1000)
     p.add_argument("--lookahead", action="store_true")
-    p.add_argument("--show", action="store_true", help="render each step")
+    p.add_argument("--show", action="store_true", help="render each step in the terminal")
     p.add_argument("--weights", type=str, default=None, help="6 comma-separated floats")
     p.add_argument("--delay", type=float, default=0.03)
     a = p.parse_args(argv)
+    if not (a.headless or a.show):
+        from .gui import main as gui
+        return gui()
 
     def step(board, piece, move, r):
         sys.stdout.write("\x1b[H\x1b[J")

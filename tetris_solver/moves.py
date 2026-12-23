@@ -27,6 +27,18 @@ def _neighbors(board, piece, r, x, y):
                 break
 
 
+def apply_action(board, piece, state, action):
+    r, x, y = state
+    if action in (CW, CCW):
+        nr = (r + (1 if action == CW else -1)) % 4
+        for kx, ky in piece.kicks[(r, nr)]:
+            if board.fits(piece, nr, x + kx, y + ky):
+                return nr, x + kx, y + ky
+        return state
+    dx, dy = {LEFT: (-1, 0), RIGHT: (1, 0), DOWN: (0, 1)}[action]
+    return (r, x + dx, y + dy) if board.fits(piece, r, x + dx, y + dy) else state
+
+
 def is_tspin(board, piece, r, x, y):
     if piece.name != "T":
         return False
