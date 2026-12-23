@@ -10,7 +10,7 @@ from tetris_solver.gui import BG, COLORS, GRID, MUTED, PANEL, TEXT, WELL, ACCENT
 from tetris_solver.moves import apply_action  # noqa: E402
 from tetris_solver.solver import Solver  # noqa: E402
 
-SEED, PIECES = 15, 42
+SEED, PIECES = 20, 48
 C = 18
 W, H = 10, 20
 BX, BY = 28, 112
@@ -70,7 +70,7 @@ def draw_title(d, t):
                     px, py = x0 + (i * 4 + gx) * TP, oy + gy * TP
                     d.rectangle([px, py, px + TP - 1, py + TP - 1], fill=color, outline=shade(color, -0.3))
                     d.line([px + 2, py + 2, px + TP - 3, py + 2], fill=shade(color, 0.4))
-    d.text((WIDTH // 2, 24 + 5 * TP + 14), "searches every reachable placement · SRS spins · T-spins",
+    d.text((WIDTH // 2, 24 + 5 * TP + 14), "searches every reachable placement · SRS spins · builds for quads",
            fill=MUTED, font=F_SMALL, anchor="mm")
 
 
@@ -124,7 +124,7 @@ def frame(t, colors, piece, active, target, queue, result, flash=(), banner=""):
 
 
 def main(out):
-    game = Game(Solver(), seed=SEED)
+    game = Game(Solver(lookahead=True), seed=SEED)
     colors = [[None] * W for _ in range(H)]
     frames, durations = [], []
     t = 0.0
@@ -160,6 +160,7 @@ def main(out):
         full = [y for y in range(H) if all(colors[y])]
         if lines == 4:
             banner, banner_until = "QUAD", t + 1.4
+            print("quad at frame", len(frames))
         if full:
             emit(90, piece=None, active=None, target=None, flash=full)
             kept = [r for y, r in enumerate(colors) if y not in full]

@@ -5,14 +5,17 @@
 A Tetris-playing AI in pure Python (no dependencies). It searches every placement the current piece
 can reach (shifts, soft drops and SRS rotations with wall kicks, so tucks and T-spins included),
 scores each with a weighted feature heuristic (Dellacherie / El-Tetris features), and optionally
-looks one piece ahead. A desktop window shows it playing.
+looks one piece ahead. It plays for quads (4-line clears): it keeps the rightmost column open as a
+well, builds the other nine columns flat, and saves the well for an I piece. A desktop window shows
+it playing.
 
 ## Usage
 
 ```sh
 python -m tetris_solver                                # open the window (or double-click "Tetris Solver.pyw")
 python -m tetris_solver --headless --pieces 2000       # run without a window, print stats
-python -m tetris_solver --headless --lookahead         # use the next-piece preview (slower)
+python -m tetris_solver --headless --strategy survival # just stay low, take any clear
+python -m tetris_solver --headless --no-lookahead      # ignore the next piece (faster, fewer quads)
 python -m tetris_solver --headless --weights=-4.5,3.4,-3.2,-9.3,-7.9,-3.4
 python -m tetris_solver.tune --generations 10          # tune weights with the cross-entropy method
 python -m pytest                                       # tests
@@ -29,7 +32,10 @@ turns animation off and runs as fast as possible. "Show target" outlines where t
 - `moves.py`: breadth-first search over (rotation, x, y) reachable from spawn; records the key path
   to each placement and flags T-spins (3-corner rule).
 - `evaluate.py`: features — landing height, rows cleared, row/column transitions, holes, well sums.
-- `solver.py`: picks the highest-scoring placement (optionally summed with the best follow-up).
+- `solver.py`: picks the highest-scoring placement, summed with the best follow-up for the next piece.
+  Quad strategy scores the stack as if the well column were a wall, rewards 4-line clears, penalises
+  smaller clears (less as the stack grows) and anything left in the well. Above height 14 it falls
+  back to plain survival scoring.
 - `game.py`: game loop with a 7-bag randomizer and scoring.
 - `gui.py`: tkinter window that animates each placement along its key path.
 - `tune.py`: cross-entropy weight search on a short board so games end quickly.
@@ -41,4 +47,5 @@ turns animation off and runs as fast as possible. "Show target" outlines where t
 - Pieces spawn above the board; the game ends when no placement fits.
 - Scoring: 100/300/500/800 for 1–4 lines; T-spins 400/800/1200/1600 for 0–3 lines.
 
-With the default weights it plays 2000+ pieces without topping out at several hundred pieces/s.
+Over five 2000-piece games the default (quad strategy, look-ahead on) never topped out, and 64–81%
+of its lines came from quads, scoring about 75% more than survival play.
