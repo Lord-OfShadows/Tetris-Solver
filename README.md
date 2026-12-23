@@ -1,0 +1,41 @@
+# Tetris Solver
+
+A Tetris-playing AI in pure Python (no dependencies). It searches every placement the current piece
+can reach (shifts, soft drops and SRS rotations with wall kicks, so tucks and T-spins included),
+scores each with a weighted feature heuristic (Dellacherie / El-Tetris features), and optionally
+looks one piece ahead. A desktop window shows it playing.
+
+## Usage
+
+```sh
+python -m tetris_solver                                # open the window (or double-click "Tetris Solver.pyw")
+python -m tetris_solver --headless --pieces 2000       # run without a window, print stats
+python -m tetris_solver --headless --lookahead         # use the next-piece preview (slower)
+python -m tetris_solver --headless --weights=-4.5,3.4,-3.2,-9.3,-7.9,-3.4
+python -m tetris_solver.tune --generations 10          # tune weights with the cross-entropy method
+python -m pytest                                       # tests
+```
+
+In the window: Space plays/pauses, → steps one piece, R restarts. The speed slider's last notch
+turns animation off and runs as fast as possible. "Show target" outlines where the piece will land.
+
+## How it works
+
+- `board.py`: 10x20 board, rows stored as bitmasks; line clears, column heights.
+- `pieces.py`: the 7 tetrominoes, their 4 SRS rotation states and wall-kick tables.
+- `moves.py`: breadth-first search over (rotation, x, y) reachable from spawn; records the key path
+  to each placement and flags T-spins (3-corner rule).
+- `evaluate.py`: features — landing height, rows cleared, row/column transitions, holes, well sums.
+- `solver.py`: picks the highest-scoring placement (optionally summed with the best follow-up).
+- `game.py`: game loop with a 7-bag randomizer and scoring.
+- `gui.py`: tkinter window that animates each placement along its key path.
+- `tune.py`: cross-entropy weight search on a short board so games end quickly.
+
+## Assumptions
+
+- No hold piece; no 180° rotation. The search starts just above the stack instead of at spawn.
+- Look-ahead re-scores only the 8 best placements against the next piece.
+- Pieces spawn above the board; the game ends when no placement fits.
+- Scoring: 100/300/500/800 for 1–4 lines; T-spins 400/800/1200/1600 for 0–3 lines.
+
+With the default weights it plays 2000+ pieces without topping out at several hundred pieces/s.
