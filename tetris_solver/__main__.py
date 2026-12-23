@@ -2,6 +2,7 @@ import argparse
 import sys
 import time
 
+from .evaluate import Weights
 from .game import play
 from .solver import Solver
 
@@ -12,6 +13,7 @@ def main(argv=None):
     p.add_argument("--pieces", type=int, default=1000)
     p.add_argument("--lookahead", action="store_true")
     p.add_argument("--show", action="store_true", help="render each step")
+    p.add_argument("--weights", type=str, default=None, help="6 comma-separated floats")
     p.add_argument("--delay", type=float, default=0.03)
     a = p.parse_args(argv)
 
@@ -22,7 +24,8 @@ def main(argv=None):
         time.sleep(a.delay)
 
     t = time.perf_counter()
-    r = play(Solver(lookahead=a.lookahead), seed=a.seed, max_pieces=a.pieces, on_step=step if a.show else None)
+    r = weights = Weights.from_list(map(float, a.weights.split(","))) if a.weights else None
+    r = play(Solver(weights, lookahead=a.lookahead), seed=a.seed, max_pieces=a.pieces, on_step=step if a.show else None)
     dt = time.perf_counter() - t
     print(f"pieces={r.pieces} lines={r.lines} score={r.score} clears={r.clears} "
           f"time={dt:.1f}s ({r.pieces / dt:.0f} pieces/s)")
