@@ -11,14 +11,17 @@ class Solver:
     def _candidates(self, board, piece):
         for m in legal_moves(board, piece):
             b, lines = apply(board, piece, m)
-            yield m, b, score(b, piece.rotations[m.rotation], m, lines, self._w)
+            yield m, b, score(b, piece, m, lines, self._w)
 
     def best_move(self, board, piece, next_piece=None):
-        best, best_score = None, float("-inf")
-        for m, b, s in self._candidates(board, piece):
-            if self.lookahead and next_piece is not None:
-                follow = max((s2 for _, _, s2 in self._candidates(b, next_piece)), default=float("-inf"))
-                s = s + follow
-            if s > best_score:
-                best, best_score = m, s
+        cands = sorted(self._candidates(board, piece), key=lambda c: c[2], reverse=True)
+        if not cands:
+            return None
+        if not (self.lookahead and next_piece is not None):
+            return cands[0][0]
+        best, best_score = cands[0][0], float("-inf")
+        for m, b, s in cands[:8]:
+            follow = max((s2 for _, _, s2 in self._candidates(b, next_piece)), default=-1e9)
+            if s + follow > best_score:
+                best, best_score = m, s + follow
         return best

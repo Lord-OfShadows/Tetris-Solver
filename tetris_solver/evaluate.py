@@ -67,10 +67,9 @@ def wells(board):
     return total
 
 
-def features(board, piece_cells, move, lines):
-    top = min(y for _, y in piece_cells)
-    bottom = max(y for _, y in piece_cells)
-    landing = board.height - (move.y + (top + bottom) / 2)
+def features(board, piece, move, lines):
+    s = piece.states[move.rotation]
+    landing = board.height - (move.y + (s.miny + s.maxy) / 2)
     return (
         landing,
         lines,
@@ -81,5 +80,5 @@ def features(board, piece_cells, move, lines):
     )
 
 
-def score(board, piece_cells, move, lines, weights):
-    return sum(f * w for f, w in zip(features(board, piece_cells, move, lines), weights))
+def score(board, piece, move, lines, weights):
+    return sum(f * w for f, w in zip(features(board, piece, move, lines), weights))

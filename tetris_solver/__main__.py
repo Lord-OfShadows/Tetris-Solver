@@ -24,10 +24,10 @@ def main(argv=None):
         time.sleep(a.delay)
 
     t = time.perf_counter()
-    r = weights = Weights.from_list(map(float, a.weights.split(","))) if a.weights else None
+    weights = Weights.from_list(map(float, a.weights.split(","))) if a.weights else None
     r = play(Solver(weights, lookahead=a.lookahead), seed=a.seed, max_pieces=a.pieces, on_step=step if a.show else None)
     dt = time.perf_counter() - t
-    print(f"pieces={r.pieces} lines={r.lines} score={r.score} clears={r.clears} "
+    print(f"pieces={r.pieces} lines={r.lines} score={r.score} clears={r.clears} tspins={r.tspins} "
           f"time={dt:.1f}s ({r.pieces / dt:.0f} pieces/s)")
 
 

@@ -17,28 +17,27 @@ class Board:
         return cls(width, len(rows), rows)
 
     def filled(self, x, y):
-        return bool(self.rows[y] >> x & 1)
+        if x < 0 or x >= self.width or y >= self.height:
+            return True
+        return y >= 0 and bool(self.rows[y] >> x & 1)
 
-    def fits(self, cells, ox, oy):
-        for x, y in cells:
-            px, py = ox + x, oy + y
-            if px < 0 or px >= self.width or py >= self.height:
-                return False
-            if py >= 0 and self.rows[py] >> px & 1:
+    def fits(self, piece, r, x, y):
+        s = piece.states[r]
+        if x + s.minx < 0 or x + s.maxx >= self.width or y + s.maxy >= self.height:
+            return False
+        sh = x + s.minx
+        rows = self.rows
+        for dy, bits in s.rows:
+            yy = y + dy
+            if yy >= 0 and rows[yy] & (bits << sh):
                 return False
         return True
 
-    def drop_y(self, cells, ox):
-        if not self.fits(cells, ox, 0):
-            return None
-        y = 0
-        while self.fits(cells, ox, y + 1):
-            y += 1
-        return y
-
-    def place(self, cells, ox, oy):
-        for x, y in cells:
-            self.rows[oy + y] |= 1 << (ox + x)
+    def place(self, piece, r, x, y):
+        s = piece.states[r]
+        sh = x + s.minx
+        for dy, bits in s.rows:
+            self.rows[y + dy] |= bits << sh
         return self.clear_lines()
 
     def clear_lines(self):
@@ -46,9 +45,6 @@ class Board:
         n = self.height - len(kept)
         self.rows = [0] * n + kept
         return n
-
-    def surface(self):
-        return [self.height - h for h in self.column_heights()]
 
     def column_heights(self):
         heights = [0] * self.width
