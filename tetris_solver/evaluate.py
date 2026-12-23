@@ -67,17 +67,46 @@ def wells(board):
     return total
 
 
-def features(board, piece, move, lines):
+def stack_features(board, mask=0):
+    """Row transitions, column transitions, holes and wells in one pass; mask columns count as filled."""
+    w, h, full = board.width, board.height, board.full
+    rows = board.rows
+    start = 0
+    while start < h and not rows[start] & ~mask:
+        start += 1
+    tmask = (1 << (w + 1)) - 1
+    wall = 1 | (1 << (w + 1))
+    edge = 1 << (w - 1)
+    rt = 2 * start
+    ct = mask.bit_count()
+    prev = cover = mask
+    hl = wl = active = 0
+    depth = [0] * w
+    for y in range(start, h):
+        r = rows[y] | mask
+        p = (r << 1) | wall
+        rt += ((p ^ (p >> 1)) & tmask).bit_count()
+        ct += (r ^ prev).bit_count()
+        hl += (cover & ~r).bit_count()
+        cover |= r
+        prev = r
+        wm = ~r & full & ((r << 1) | 1) & ((r >> 1) | edge)
+        if wm | active:
+            for x in range(w):
+                if wm >> x & 1:
+                    depth[x] += 1
+                    wl += depth[x]
+                elif active >> x & 1:
+                    depth[x] = 0
+            active = wm
+    ct += (full ^ prev).bit_count()
+    return rt, ct, hl, wl
+
+
+def features(board, piece, move, lines, mask=0):
     s = piece.states[move.rotation]
     landing = board.height - (move.y + (s.miny + s.maxy) / 2)
-    return (
-        landing,
-        lines,
-        row_transitions(board),
-        col_transitions(board),
-        holes(board),
-        wells(board),
-    )
+    return (landing, lines, *stack_features(board, mask))
 
 
 def score(board, piece, move, lines, weights):
@@ -92,17 +121,9 @@ class QuadParams:
     danger_height: int = 14
 
 
-class _Masked:
-    __slots__ = ("width", "height", "full", "rows")
-
-    def __init__(self, board, bit):
-        self.width, self.height, self.full = board.width, board.height, board.full
-        self.rows = [r | bit for r in board.rows]
-
-
 def quad_score(board, piece, move, lines, weights, qp, well, height_before):
     bit = 1 << well
-    f = features(_Masked(board, bit), piece, move, 0)
+    f = features(board, piece, move, 0, bit)
     s = sum(a * b for a, b in zip(f, weights))
     if lines == 4:
         s += qp.quad_bonus

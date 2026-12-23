@@ -43,6 +43,7 @@ class State:
     miny: int
     maxy: int
     shape: tuple
+    bottoms: tuple
 
 
 def _state(cells):
@@ -52,7 +53,8 @@ def _state(cells):
     for x, y in cells:
         rows[y] = rows.get(y, 0) | 1 << (x - min(xs))
     shape = tuple(sorted((x - min(xs), y - min(ys)) for x, y in cells))
-    return State(tuple(cells), tuple(sorted(rows.items())), min(xs), max(xs), min(ys), max(ys), shape)
+    bottoms = tuple((c, max(y for x, y in cells if x == c)) for c in sorted(set(xs)))
+    return State(tuple(cells), tuple(sorted(rows.items())), min(xs), max(xs), min(ys), max(ys), shape, bottoms)
 
 
 @dataclass(frozen=True)

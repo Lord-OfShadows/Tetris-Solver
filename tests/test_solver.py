@@ -81,3 +81,33 @@ def test_survival_strategy_still_available():
     b = padded(["#########."])
     m = Solver(strategy="survival").best_move(b, PIECES["I"])
     assert apply(b, PIECES["I"], m)[1] == 1
+
+
+def test_fused_features_match():
+    import random
+    from tetris_solver.evaluate import stack_features
+    rng = random.Random(0)
+    for _ in range(200):
+        rows = [0] * 8 + [rng.getrandbits(10) for _ in range(12)]
+        b = Board(10, 20, rows)
+        assert stack_features(b) == (row_transitions(b), col_transitions(b), holes(b), wells(b))
+        bit = 1 << 9
+        mb = Board(10, 20, [r | bit for r in rows])
+        assert stack_features(b, bit) == (row_transitions(mb), col_transitions(mb), holes(mb), wells(mb))
+
+
+def test_matches_reference_search():
+    import random
+    from tests._reference_moves import legal_moves as reference
+    rng = random.Random(1)
+    for trial in range(300):
+        height = rng.randint(0, 14)
+        rows = [0] * (20 - height) + [rng.getrandbits(10) & ~(1 << rng.randrange(10)) for _ in range(height)]
+        b = Board(10, 20, rows)
+        for piece in PIECES.values():
+            def summary(moves):
+                return sorted((tuple(sorted(piece.cells_at(m.rotation, m.x, m.y))), m.spin) for m in moves)
+            new, old = legal_moves(b, piece), reference(b, piece)
+            assert summary(new) == summary(old), (trial, piece.name)
+            for m in new:
+                assert replay(b, piece, m.path) == (m.rotation, m.x, m.y)
