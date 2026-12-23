@@ -82,3 +82,31 @@ def features(board, piece, move, lines):
 
 def score(board, piece, move, lines, weights):
     return sum(f * w for f, w in zip(features(board, piece, move, lines), weights))
+
+
+@dataclass
+class QuadParams:
+    quad_bonus: float = 60.0
+    small_clear_penalty: float = 40.0
+    well_cell_penalty: float = 40.0
+    danger_height: int = 14
+
+
+class _Masked:
+    __slots__ = ("width", "height", "full", "rows")
+
+    def __init__(self, board, bit):
+        self.width, self.height, self.full = board.width, board.height, board.full
+        self.rows = [r | bit for r in board.rows]
+
+
+def quad_score(board, piece, move, lines, weights, qp, well, height_before):
+    bit = 1 << well
+    f = features(_Masked(board, bit), piece, move, 0)
+    s = sum(a * b for a, b in zip(f, weights))
+    if lines == 4:
+        s += qp.quad_bonus
+    elif lines:
+        s -= qp.small_clear_penalty * max(0.0, 1 - height_before / qp.danger_height)
+    s -= qp.well_cell_penalty * sum(1 for r in board.rows if r & bit)
+    return s

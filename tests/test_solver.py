@@ -23,13 +23,6 @@ def test_features():
     assert col_transitions(Board(4, 1)) == 4
 
 
-def test_solver_fills_line():
-    b = padded(["#########."])
-    m = Solver().best_move(b, PIECES["I"])
-    _, lines = apply(b, PIECES["I"], m)
-    assert lines == 1
-
-
 def test_tuck_under_overhang():
     b = padded(["......####", "##........"])
     cells = {tuple(PIECES["I"].cells_at(m.rotation, m.x, m.y)) for m in legal_moves(b, PIECES["I"])}
@@ -71,3 +64,20 @@ def test_paths_replay():
         for m in legal_moves(g.board, g.current):
             assert replay(g.board, g.current, m.path) == (m.rotation, m.x, m.y)
         g.step()
+
+
+def test_quad_strategy_takes_quad_and_keeps_well():
+    b = padded(["#########."] * 4)
+    m = Solver().best_move(b, PIECES["I"])
+    assert apply(b, PIECES["I"], m)[1] == 4
+    s = Solver()
+    flat = padded(["####...###"])
+    m = s.best_move(flat, PIECES["O"])
+    cells = PIECES["O"].cells_at(m.rotation, m.x, m.y)
+    assert all(x != 9 for x, _ in cells)
+
+
+def test_survival_strategy_still_available():
+    b = padded(["#########."])
+    m = Solver(strategy="survival").best_move(b, PIECES["I"])
+    assert apply(b, PIECES["I"], m)[1] == 1

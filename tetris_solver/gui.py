@@ -47,7 +47,8 @@ class App:
 
         self.speed = tk.IntVar(value=6)
         self.animate = tk.BooleanVar(value=True)
-        self.lookahead = tk.BooleanVar(value=False)
+        self.lookahead = tk.BooleanVar(value=True)
+        self.quads = tk.BooleanVar(value=True)
         self.show_target = tk.BooleanVar(value=True)
         self.seed_text = tk.StringVar()
         self.stats = {k: tk.StringVar(value="0") for k in
@@ -136,7 +137,7 @@ class App:
         self._speed_changed()
 
         for text, var in (("Animate moves", self.animate), ("Show target", self.show_target),
-                          ("Look ahead (next piece)", self.lookahead)):
+                          ("Look ahead (next piece)", self.lookahead), ("Build for quads", self.quads)):
             tk.Checkbutton(side, text=text, variable=var, bg=BG, fg=TEXT, selectcolor=PANEL,
                            activebackground=BG, activeforeground=TEXT, font=(FONT, 10),
                            command=self._options_changed, anchor="w").pack(fill="x")
@@ -165,7 +166,7 @@ class App:
         text = self.seed_text.get().strip()
         seed = int(text) if text.lstrip("-").isdigit() else random.randrange(1 << 30)
         self.seed_text.set(str(seed))
-        self.game = Game(Solver(lookahead=self.lookahead.get()), seed=seed)
+        self.game = Game(Solver(lookahead=self.lookahead.get(), strategy=self._strategy()), seed=seed)
         self.colors = [[None] * W for _ in range(H)]
         self.active = None
         self.target = None
@@ -188,8 +189,12 @@ class App:
         v = self.speed.get()
         self.speed_label.config(text="Max (no animation)" if v == len(SPEEDS) else f"{v} / {len(SPEEDS)}")
 
+    def _strategy(self):
+        return "quad" if self.quads.get() else "survival"
+
     def _options_changed(self):
         self.game.solver.lookahead = self.lookahead.get()
+        self.game.solver.strategy = self._strategy()
         self.render()
 
     def toggle(self):

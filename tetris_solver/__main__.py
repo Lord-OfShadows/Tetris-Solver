@@ -12,7 +12,8 @@ def main(argv=None):
     p.add_argument("--headless", action="store_true", help="run without the window and print stats")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--pieces", type=int, default=1000)
-    p.add_argument("--lookahead", action="store_true")
+    p.add_argument("--no-lookahead", dest="lookahead", action="store_false", help="ignore the next piece")
+    p.add_argument("--strategy", choices=["quad", "survival"], default="quad")
     p.add_argument("--show", action="store_true", help="render each step in the terminal")
     p.add_argument("--weights", type=str, default=None, help="6 comma-separated floats")
     p.add_argument("--delay", type=float, default=0.03)
@@ -29,7 +30,7 @@ def main(argv=None):
 
     t = time.perf_counter()
     weights = Weights.from_list(map(float, a.weights.split(","))) if a.weights else None
-    r = play(Solver(weights, lookahead=a.lookahead), seed=a.seed, max_pieces=a.pieces, on_step=step if a.show else None)
+    r = play(Solver(weights, lookahead=a.lookahead, strategy=a.strategy), seed=a.seed, max_pieces=a.pieces, on_step=step if a.show else None)
     dt = time.perf_counter() - t
     print(f"pieces={r.pieces} lines={r.lines} score={r.score} clears={r.clears} tspins={r.tspins} "
           f"time={dt:.1f}s ({r.pieces / dt:.0f} pieces/s)")
