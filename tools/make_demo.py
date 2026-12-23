@@ -158,10 +158,7 @@ def main(out):
         for x, y in piece.cells_at(*target):
             colors[y][x] = piece.name
         full = [y for y in range(H) if all(colors[y])]
-        if move.spin:
-            banner = "T-SPIN " + {0: "", 1: "SINGLE", 2: "DOUBLE", 3: "TRIPLE"}[lines]
-            banner_until = t + 1.4
-        elif lines == 4:
+        if lines == 4:
             banner, banner_until = "QUAD", t + 1.4
         if full:
             emit(90, piece=None, active=None, target=None, flash=full)

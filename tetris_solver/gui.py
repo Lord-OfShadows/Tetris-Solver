@@ -247,9 +247,8 @@ class App:
             self.colors[y][x] = piece.name
         full = [y for y in range(H) if all(self.colors[y])]
         self.planned = self.active = self.target = None
-        if move.spin or lines == 4:
-            names = {0: "", 1: " SINGLE", 2: " DOUBLE", 3: " TRIPLE"}
-            self._show_banner(f"T-SPIN{names[lines]}" if move.spin else "QUAD")
+        if lines == 4:
+            self._show_banner("QUAD")
         if full and self.animate.get() and SPEEDS[self.speed.get() - 1] > 0:
             self.flash = (full, time.perf_counter() + 0.12 + SPEEDS[self.speed.get() - 1] / 400)
         else:
