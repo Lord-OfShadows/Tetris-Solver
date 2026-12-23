@@ -1,0 +1,32 @@
+import argparse
+import sys
+import time
+
+from .game import play
+from .solver import Solver
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="tetris_solver", description="Watch the AI play Tetris.")
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--pieces", type=int, default=1000)
+    p.add_argument("--lookahead", action="store_true")
+    p.add_argument("--show", action="store_true", help="render each step")
+    p.add_argument("--delay", type=float, default=0.03)
+    a = p.parse_args(argv)
+
+    def step(board, piece, move, r):
+        sys.stdout.write("\x1b[H\x1b[J")
+        print(board)
+        print(f"piece {piece.name}  pieces {r.pieces}  lines {r.lines}  score {r.score}")
+        time.sleep(a.delay)
+
+    t = time.perf_counter()
+    r = play(Solver(lookahead=a.lookahead), seed=a.seed, max_pieces=a.pieces, on_step=step if a.show else None)
+    dt = time.perf_counter() - t
+    print(f"pieces={r.pieces} lines={r.lines} score={r.score} clears={r.clears} "
+          f"time={dt:.1f}s ({r.pieces / dt:.0f} pieces/s)")
+
+
+if __name__ == "__main__":
+    main()
