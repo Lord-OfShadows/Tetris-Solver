@@ -11,6 +11,7 @@ class Move:
     y: int
     spin: bool = field(default=False, compare=False)
     path: tuple = field(default=(), compare=False, repr=False)
+    hold: bool = field(default=False, compare=False)
 
 
 def apply_action(board, piece, state, action):

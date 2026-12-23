@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from .evaluate import QuadParams, Weights, quad_score, score
 from .moves import legal_moves, apply
 
@@ -25,15 +27,32 @@ class Solver:
             yield m, b, scorer(b, piece, m, lines)
 
     def best_move(self, board, piece, next_piece=None):
+        return self.best_play(board, [piece] + ([next_piece] if next_piece else []))
+
+    def best_play(self, board, queue, hold=None, can_hold=False):
+        """queue[0] is the current piece. Returns the best Move; move.hold means swap with the hold slot first."""
         scorer = self._scorer(board)
-        cands = sorted(self._candidates(board, piece, scorer), key=lambda c: c[2], reverse=True)
-        if not cands:
-            return None
-        if not (self.lookahead and next_piece is not None):
-            return cands[0][0]
-        best, best_score = cands[0][0], float("-inf")
-        for m, b, s in cands[:8]:
-            follow = max((s2 for _, _, s2 in self._candidates(b, next_piece, scorer)), default=-1e9)
-            if s + follow > best_score:
-                best, best_score = m, s + follow
+        options = [(queue[0], False, queue[1:2], hold)]
+        if can_hold:
+            if hold is not None:
+                options.append((hold, True, queue[1:2], queue[0]))
+            elif len(queue) > 1:
+                options.append((queue[1], True, queue[2:3], queue[0]))
+        best, best_score = None, float("-inf")
+        for piece, used_hold, upcoming, held in options:
+            cands = sorted(self._candidates(board, piece, scorer), key=lambda c: c[2], reverse=True)
+            if not cands:
+                continue
+            if self.lookahead and upcoming:
+                followers = upcoming + ([held] if can_hold and held is not None else [])
+                scored = []
+                for m, b, s in cands[:8]:
+                    follow = max((s2 for p in followers for _, _, s2 in self._candidates(b, p, scorer)),
+                                 default=-1e9)
+                    scored.append((s + follow, m))
+                total, m = max(scored, key=lambda t: t[0])
+            else:
+                total, m = cands[0][2], cands[0][0]
+            if total > best_score:
+                best, best_score = (replace(m, hold=True) if used_hold else m), total
         return best

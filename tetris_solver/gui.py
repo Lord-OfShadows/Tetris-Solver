@@ -48,6 +48,7 @@ class App:
         self.speed = tk.IntVar(value=6)
         self.animate = tk.BooleanVar(value=True)
         self.lookahead = tk.BooleanVar(value=True)
+        self.use_hold = tk.BooleanVar(value=True)
         self.quads = tk.BooleanVar(value=True)
         self.show_target = tk.BooleanVar(value=True)
         self.seed_text = tk.StringVar()
@@ -91,9 +92,14 @@ class App:
         side = tk.Frame(wrap, bg=BG, padx=18)
         side.grid(row=0, column=1, sticky="n")
 
-        self._label(side, "NEXT")
-        self.next_canvas = tk.Canvas(side, width=240, height=74, bg=PANEL, highlightthickness=0)
-        self.next_canvas.pack(pady=(4, 12), anchor="w")
+        top = tk.Frame(side, bg=BG)
+        top.pack(fill="x", pady=(0, 12))
+        for col, text in ((0, "HOLD"), (1, "NEXT")):
+            tk.Label(top, text=text, bg=BG, fg=MUTED, font=(FONT, 9, "bold")).grid(row=0, column=col, sticky="w")
+        self.hold_canvas = tk.Canvas(top, width=74, height=74, bg=PANEL, highlightthickness=0)
+        self.hold_canvas.grid(row=1, column=0, pady=(4, 0), padx=(0, 8))
+        self.next_canvas = tk.Canvas(top, width=240, height=74, bg=PANEL, highlightthickness=0)
+        self.next_canvas.grid(row=1, column=1, pady=(4, 0))
 
         stats = tk.Frame(side, bg=PANEL, padx=12, pady=10)
         stats.pack(fill="x")
@@ -137,7 +143,8 @@ class App:
         self._speed_changed()
 
         for text, var in (("Animate moves", self.animate), ("Show target", self.show_target),
-                          ("Look ahead (next piece)", self.lookahead), ("Build for quads", self.quads)):
+                          ("Look ahead (next piece)", self.lookahead), ("Build for quads", self.quads),
+                          ("Use hold", self.use_hold)):
             tk.Checkbutton(side, text=text, variable=var, bg=BG, fg=TEXT, selectcolor=PANEL,
                            activebackground=BG, activeforeground=TEXT, font=(FONT, 10),
                            command=self._options_changed, anchor="w").pack(fill="x")
@@ -166,7 +173,9 @@ class App:
         text = self.seed_text.get().strip()
         seed = int(text) if text.lstrip("-").isdigit() else random.randrange(1 << 30)
         self.seed_text.set(str(seed))
-        self.game = Game(Solver(lookahead=self.lookahead.get(), strategy=self._strategy()), seed=seed)
+        self.game = Game(Solver(lookahead=self.lookahead.get(), strategy=self._strategy()), seed=seed,
+                         use_hold=self.use_hold.get())
+        self.piece = None
         self.colors = [[None] * W for _ in range(H)]
         self.active = None
         self.target = None
@@ -195,6 +204,7 @@ class App:
     def _options_changed(self):
         self.game.solver.lookahead = self.lookahead.get()
         self.game.solver.strategy = self._strategy()
+        self.game.use_hold = self.use_hold.get()
         self.render()
 
     def toggle(self):
@@ -228,7 +238,7 @@ class App:
         if move is None:
             self._game_over()
             return
-        piece = self.game.current
+        piece = self.piece = self.game.piece_for(move)
         self.planned = move
         self.target = (move.rotation, move.x, move.y)
         if self.animate.get() and SPEEDS[self.speed.get() - 1] > 0:
@@ -251,7 +261,7 @@ class App:
         for x, y in piece.cells_at(move.rotation, move.x, move.y):
             self.colors[y][x] = piece.name
         full = [y for y in range(H) if all(self.colors[y])]
-        self.planned = self.active = self.target = None
+        self.planned = self.active = self.target = self.piece = None
         if lines == 4:
             self._show_banner("QUAD")
         if full and self.animate.get() and SPEEDS[self.speed.get() - 1] > 0:
@@ -298,9 +308,9 @@ class App:
             if self.path:
                 n = 1
                 while self.path and self.path[0] == "down" and n < 4 and len(self.path) > 1:
-                    self.active = apply_action(self.game.board, self.game.current, self.active, self.path.pop(0))
+                    self.active = apply_action(self.game.board, self.piece, self.active, self.path.pop(0))
                     n += 1
-                self.active = apply_action(self.game.board, self.game.current, self.active, self.path.pop(0))
+                self.active = apply_action(self.game.board, self.piece, self.active, self.path.pop(0))
             else:
                 self._lock()
                 self.step_requested = False
@@ -335,12 +345,12 @@ class App:
 
     def render(self):
         grid = [[("lock", c) if c else None for c in row] for row in self.colors]
-        piece = self.game.current
-        if self.target and self.show_target.get() and self.active != self.target:
+        piece = self.piece
+        if piece and self.target and self.show_target.get() and self.active != self.target:
             for x, y in piece.cells_at(*self.target):
                 if 0 <= y < H and grid[y][x] is None:
                     grid[y][x] = ("ghost", piece.name)
-        if self.active:
+        if piece and self.active:
             for x, y in piece.cells_at(*self.active):
                 if 0 <= y < H:
                     grid[y][x] = ("active", piece.name)
@@ -373,6 +383,17 @@ class App:
             self.canvas.itemconfig(shine, fill=shade(c, 0.35))
 
     def _draw_next(self):
+        hc = self.hold_canvas
+        hc.delete("all")
+        if self.game.hold:
+            s = self.game.hold.states[0]
+            size = 15
+            ox = (74 - (s.maxx - s.minx + 1) * size) / 2
+            oy = (74 - (s.maxy - s.miny + 1) * size) / 2
+            c = COLORS[self.game.hold.name]
+            for cx, cy in s.cells:
+                x0, y0 = ox + (cx - s.minx) * size, oy + (cy - s.miny) * size
+                hc.create_rectangle(x0 + 1, y0 + 1, x0 + size - 1, y0 + size - 1, fill=c, outline=shade(c, -0.35))
         cv = self.next_canvas
         cv.delete("all")
         for i, piece in enumerate(self.game.queue[1:6]):

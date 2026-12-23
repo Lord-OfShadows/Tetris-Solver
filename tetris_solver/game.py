@@ -35,27 +35,42 @@ class GameResult:
 
 
 class Game:
-    def __init__(self, solver, seed=None, width=10, height=20, preview=5):
+    def __init__(self, solver, seed=None, width=10, height=20, preview=5, use_hold=True):
         self.solver = solver
         self.board = Board(width, height)
         self.gen = BagRandomizer(seed)
         self.queue = [next(self.gen) for _ in range(preview + 1)]
         self.result = GameResult()
         self.over = False
+        self.use_hold = use_hold
+        self.hold = None
 
     @property
     def current(self):
         return self.queue[0]
 
     def plan(self):
-        move = self.solver.best_move(self.board, self.queue[0], self.queue[1])
+        move = self.solver.best_play(self.board, self.queue, self.hold, self.use_hold)
         if move is None:
             self.over = True
         return move
 
-    def commit(self, move):
-        piece = self.queue.pop(0)
+    def piece_for(self, move):
+        if not move.hold:
+            return self.queue[0]
+        return self.hold if self.hold is not None else self.queue[1]
+
+    def _pop(self):
         self.queue.append(next(self.gen))
+        return self.queue.pop(0)
+
+    def commit(self, move):
+        piece = self._pop()
+        if move.hold:
+            if self.hold is None:
+                self.hold, piece = piece, self._pop()
+            else:
+                self.hold, piece = piece, self.hold
         self.board, lines = apply(self.board, piece, move)
         r = self.result
         r.pieces += 1
@@ -76,8 +91,8 @@ class Game:
         return (move, *self.commit(move))
 
 
-def play(solver, seed=None, max_pieces=None, width=10, height=20, on_step=None):
-    g = Game(solver, seed, width, height, preview=1)
+def play(solver, seed=None, max_pieces=None, width=10, height=20, on_step=None, use_hold=True):
+    g = Game(solver, seed, width, height, preview=2, use_hold=use_hold)
     while max_pieces is None or g.result.pieces < max_pieces:
         out = g.step()
         if out is None:

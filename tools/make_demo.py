@@ -10,7 +10,7 @@ from tetris_solver.gui import BG, COLORS, GRID, MUTED, PANEL, TEXT, WELL, ACCENT
 from tetris_solver.moves import apply_action  # noqa: E402
 from tetris_solver.solver import Solver  # noqa: E402
 
-SEED, PIECES = 20, 48
+SEED, PIECES = 12, 48
 C = 18
 W, H = 10, 20
 BX, BY = 28, 112
@@ -74,7 +74,7 @@ def draw_title(d, t):
            fill=MUTED, font=F_SMALL, anchor="mm")
 
 
-def frame(t, colors, piece, active, target, queue, result, flash=(), banner=""):
+def frame(t, colors, piece, active, target, queue, result, hold=None, flash=(), banner=""):
     img = Image.new("RGB", (WIDTH, HEIGHT), BG)
     d = ImageDraw.Draw(img)
     draw_title(d, t)
@@ -100,10 +100,20 @@ def frame(t, colors, piece, active, target, queue, result, flash=(), banner=""):
         d.text((BX + W * C // 2, BY + H * C * 0.3), banner, fill=ACCENT, font=F_BANNER, anchor="mm",
                stroke_width=3, stroke_fill=BG)
 
-    d.text((PX, BY - 4), "NEXT", fill=MUTED, font=F_LABEL)
-    d.rectangle([PX, BY + 14, WIDTH - 28, BY + 74], fill=PANEL)
-    x = PX + 10
-    for i, p in enumerate(queue[:5]):
+    d.text((PX, BY - 4), "HOLD", fill=MUTED, font=F_LABEL)
+    d.rectangle([PX, BY + 14, PX + 60, BY + 74], fill=PANEL)
+    if hold:
+        st = hold.states[0]
+        s = 13
+        w, h = (st.maxx - st.minx + 1) * s, (st.maxy - st.miny + 1) * s
+        for cx, cy in st.cells:
+            block(d, PX + 30 - w // 2 + (cx - st.minx) * s, BY + 44 - h // 2 + (cy - st.miny) * s, s,
+                  COLORS[hold.name])
+    NX = PX + 70
+    d.text((NX, BY - 4), "NEXT", fill=MUTED, font=F_LABEL)
+    d.rectangle([NX, BY + 14, WIDTH - 28, BY + 74], fill=PANEL)
+    x = NX + 10
+    for i, p in enumerate(queue[:4]):
         s = 13 if i == 0 else 9
         st = p.states[0]
         h = (st.maxy - st.miny + 1) * s
@@ -132,7 +142,7 @@ def main(out):
 
     def emit(ms, **kw):
         nonlocal t
-        frames.append(frame(t, colors, queue=game.queue[1:], result=game.result,
+        frames.append(frame(t, colors, queue=game.queue[1:], result=game.result, hold=game.hold,
                             banner=banner if t < banner_until else "", **kw))
         durations.append(ms)
         t += ms / 1000
@@ -140,10 +150,10 @@ def main(out):
     for _ in range(14):
         emit(60, piece=None, active=None, target=None)
     for _ in range(PIECES):
-        piece = game.current
         move = game.plan()
         if move is None:
             break
+        piece = game.piece_for(move)
         target = (move.rotation, move.x, move.y)
         state = piece.spawn(W)
         steps = list(move.path)
@@ -160,7 +170,6 @@ def main(out):
         full = [y for y in range(H) if all(colors[y])]
         if lines == 4:
             banner, banner_until = "QUAD", t + 1.4
-            print("quad at frame", len(frames))
         if full:
             emit(90, piece=None, active=None, target=None, flash=full)
             kept = [r for y, r in enumerate(colors) if y not in full]
