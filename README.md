@@ -30,6 +30,10 @@ python tools/bench.py --games 6 --pieces 1000          # seeded games in paralle
 In the window: Space plays/pauses, → steps one piece, R restarts. The speed slider's last notch
 turns animation off and runs as fast as possible. "Show target" outlines where the piece will land.
 
+"You play (AI hints)" hands you the controls: ←/→/↓ move, ↑ or X and Z rotate, Space hard drops,
+C holds, P pauses, Esc gives control back to the AI. The outline then shows where the solver would put
+your piece (and tells you when it would hold first).
+
 ## How it works
 
 - `board.py`: 10x20 board, rows stored as bitmasks; line clears, column heights.

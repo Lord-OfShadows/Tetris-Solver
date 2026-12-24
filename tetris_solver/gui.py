@@ -4,7 +4,7 @@ import time
 import tkinter as tk
 
 from .game import Game
-from .moves import apply_action
+from .moves import CCW, CW, DOWN, LEFT, RIGHT, Move, apply_action, is_tspin
 from .pieces import PIECES
 from .solver import Solver
 
@@ -25,6 +25,8 @@ COLORS = {
     "J": "#a78bfa",
     "L": "#fdba74",
 }
+GRAVITY = 0.8
+LOCK_DELAY = 0.5
 SPEEDS = [220, 140, 90, 60, 40, 25, 15, 8, 3, 0]
 FONT = "Segoe UI"
 
@@ -55,6 +57,8 @@ class App:
         self.stats = {k: tk.StringVar(value="0") for k in
                       ("score", "lines", "pieces", "tspins", "c1", "c2", "c3", "c4", "pps")}
         self.status = tk.StringVar(value="")
+        self.hint_text = tk.StringVar(value="")
+        self.human = False
 
         self._build()
         self.running = False
@@ -127,6 +131,8 @@ class App:
         self.play_btn.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         self._button(ctl, "Step", self.step_once).grid(row=0, column=1, sticky="ew", padx=4)
         self._button(ctl, "Restart", self.reset).grid(row=0, column=2, sticky="ew", padx=(4, 0))
+        self.mode_btn = self._button(ctl, "You play (AI hints)", self.toggle_mode)
+        self.mode_btn.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 0))
         for c in range(3):
             ctl.columnconfigure(c, weight=1)
 
@@ -142,7 +148,7 @@ class App:
                  bd=0).pack(fill="x", pady=(2, 8))
         self._speed_changed()
 
-        for text, var in (("Animate moves", self.animate), ("Show target", self.show_target),
+        for text, var in (("Animate moves", self.animate), ("Show target / hint", self.show_target),
                           ("Look ahead (next piece)", self.lookahead), ("Build for quads", self.quads),
                           ("Use hold", self.use_hold)):
             tk.Checkbutton(side, text=text, variable=var, bg=BG, fg=TEXT, selectcolor=PANEL,
@@ -154,11 +160,10 @@ class App:
         tk.Label(seed, text="Seed", bg=BG, fg=MUTED, font=(FONT, 9)).pack(side="left")
         tk.Entry(seed, textvariable=self.seed_text, width=10, bg=PANEL, fg=TEXT, insertbackground=TEXT,
                  relief="flat", font=(FONT, 10)).pack(side="left", padx=8)
-        tk.Label(side, textvariable=self.status, bg=BG, fg=MUTED, font=(FONT, 9)).pack(anchor="w")
+        tk.Label(side, textvariable=self.hint_text, bg=BG, fg=ACCENT, font=(FONT, 9, "bold")).pack(anchor="w")
+        tk.Label(side, textvariable=self.status, bg=BG, fg=MUTED, font=(FONT, 9), justify="left").pack(anchor="w")
 
-        self.root.bind("<space>", lambda e: self.toggle())
-        self.root.bind("<Right>", lambda e: self.step_once())
-        self.root.bind("r", lambda e: self.reset())
+        self.root.bind("<KeyPress>", self._key)
 
     def _label(self, parent, text):
         tk.Label(parent, text=text, bg=BG, fg=MUTED, font=(FONT, 9, "bold")).pack(anchor="w")
@@ -178,8 +183,13 @@ class App:
         self.piece = None
         self.colors = [[None] * W for _ in range(H)]
         self.active = None
-        self.target = None
+        self.ghost = None
         self.path = []
+        self.held = False
+        self.hint_box = None
+        self.hint_token = None
+        self.hint_text.set("")
+        self.lock_at = None
         self.planned = None
         self.thinking = False
         self.result_box = None
@@ -190,6 +200,8 @@ class App:
         self.banner_until = 0
         self.canvas.itemconfig(self.banner, text="")
         self.canvas.itemconfig(self.overlay, text="")
+        if self.human:
+            self._spawn()
         self._draw_next()
         self._update_stats()
         self.render()
@@ -240,12 +252,12 @@ class App:
             return
         piece = self.piece = self.game.piece_for(move)
         self.planned = move
-        self.target = (move.rotation, move.x, move.y)
+        self.ghost = (piece, (move.rotation, move.x, move.y))
         if self.animate.get() and SPEEDS[self.speed.get() - 1] > 0:
             self.active = piece.spawn(W)
             self.path = list(move.path)
         else:
-            self.active = self.target
+            self.active = self.ghost[1]
             self.path = []
         self.render()
 
@@ -261,10 +273,10 @@ class App:
         for x, y in piece.cells_at(move.rotation, move.x, move.y):
             self.colors[y][x] = piece.name
         full = [y for y in range(H) if all(self.colors[y])]
-        self.planned = self.active = self.target = self.piece = None
+        self.planned = self.active = self.ghost = self.piece = None
         if lines == 4:
             self._show_banner("QUAD")
-        if full and self.animate.get() and SPEEDS[self.speed.get() - 1] > 0:
+        if full and (self.human or (self.animate.get() and SPEEDS[self.speed.get() - 1] > 0)):
             self.flash = (full, time.perf_counter() + 0.12 + SPEEDS[self.speed.get() - 1] / 400)
         else:
             self._remove_rows(full)
@@ -290,6 +302,12 @@ class App:
         if self.banner_until and now > self.banner_until:
             self.canvas.itemconfig(self.banner, text="")
             self.banner_until = 0
+
+        if self.human:
+            self._human_tick(now)
+            self.render()
+            self.root.after(16, self.tick)
+            return
 
         if self.thinking and self.result_box:
             box, self.result_box = self.result_box, None
@@ -331,6 +349,134 @@ class App:
                 self.step_requested = False
                 break
 
+    def toggle_mode(self):
+        self.human = not self.human
+        self.mode_btn.config(text="Let the AI play" if self.human else "You play (AI hints)")
+        self.running = self.human
+        self.play_btn.config(text="Pause" if self.running else "Play")
+        self.reset()
+        self.root.focus_set()
+
+    def _key(self, e):
+        if isinstance(e.widget, tk.Entry):
+            return
+        k = e.keysym.lower()
+        if not self.human:
+            {"space": self.toggle, "right": self.step_once, "r": self.reset}.get(k, lambda: None)()
+            return
+        if k == "escape":
+            self.toggle_mode()
+        elif k == "r":
+            self.reset()
+        elif k == "p" or (k == "space" and self.game.over):
+            self.toggle()
+        elif self.running and self.piece is not None and not self.flash:
+            if k in ("left", "right"):
+                self._act(LEFT if k == "left" else RIGHT)
+            elif k == "down":
+                if self._act(DOWN):
+                    self.fall_at = time.perf_counter() + GRAVITY
+            elif k in ("up", "x"):
+                self._act(CW)
+            elif k == "z":
+                self._act(CCW)
+            elif k == "space":
+                while self._act(DOWN):
+                    pass
+                self._human_lock()
+            elif k == "c" and self.game.use_hold and not self.held:
+                self.held = True
+                self._enter(self.game.piece_for(Move(0, 0, 0, hold=True)))
+                self._draw_next()
+        self.render()
+
+    def _spawn(self):
+        self.held = False
+        self._enter(self.game.queue[0])
+
+    def _enter(self, piece):
+        st = piece.spawn(W)
+        if not self.game.board.fits(piece, *st):
+            self.game.over = True
+            self._game_over()
+            return
+        self.piece, self.active, self.ghost = piece, st, None
+        self.last_rot = False
+        self.lock_at = None
+        self.lock_resets = 0
+        self.fall_at = time.perf_counter() + GRAVITY
+        self.hint_text.set("")
+        self._hint_async()
+
+    def _hint_async(self):
+        game, epoch = self.game, self.epoch
+        token = self.hint_token = object()
+        if self.held:
+            rest = game.queue[1:] if game.hold is not None else game.queue[2:]
+            args = (game.board, [self.piece] + rest, None, False)
+        else:
+            args = (game.board, list(game.queue), game.hold, game.use_hold)
+
+        def work():
+            self.hint_box = (epoch, token, game.solver.best_play(*args))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_hint(self, move):
+        if move.hold and not self.held:
+            piece = self.game.piece_for(move)
+            self.hint_text.set(f"Hint: hold (C), then place the {piece.name}")
+        else:
+            piece = self.piece
+            self.hint_text.set("")
+        self.ghost = (piece, (move.rotation, move.x, move.y))
+
+    def _act(self, action):
+        new = apply_action(self.game.board, self.piece, self.active, action)
+        if new == self.active:
+            return False
+        self.active = new
+        self.last_rot = action in (CW, CCW)
+        if self.lock_at is not None and self.lock_resets < 15:
+            self.lock_at = None
+            self.lock_resets += 1
+        return True
+
+    def _human_lock(self):
+        r, x, y = self.active
+        spin = self.last_rot and is_tspin(self.game.board, self.piece, r, x, y)
+        self.planned = Move(r, x, y, spin=spin, hold=self.held)
+        self.held = False
+        self.hint_text.set("")
+        self._lock()
+
+    def _human_tick(self, now):
+        if self.hint_box:
+            epoch, token, move = self.hint_box
+            self.hint_box = None
+            if epoch == self.epoch and token is self.hint_token and move and self.piece:
+                self._show_hint(move)
+        if self.flash:
+            if now >= self.flash[1]:
+                self._remove_rows(self.flash[0])
+                self.flash = None
+            return
+        if not self.running or self.game.over:
+            return
+        if self.piece is None:
+            self._spawn()
+            return
+        r, x, y = self.active
+        if self.game.board.fits(self.piece, r, x, y + 1):
+            self.lock_at = None
+            if now >= self.fall_at:
+                self._act(DOWN)
+                self.fall_at = now + GRAVITY
+        elif self.lock_at is None:
+            self.lock_at = now + LOCK_DELAY
+        elif now >= self.lock_at:
+            self._human_lock()
+
     def _update_stats(self):
         r = self.game.result
         s = self.stats
@@ -341,15 +487,17 @@ class App:
         for n in range(1, 5):
             s[f"c{n}"].set(str(r.clears[n]))
         s["pps"].set(f"{r.pieces / self.elapsed:.1f}" if self.elapsed > 0.5 else "-")
-        self.status.set("Space: play/pause   →: step   R: restart")
+        self.status.set("←/→/↓ move   ↑/X, Z rotate   Space drop\nC hold   P pause   R restart   Esc AI plays" if self.human
+                        else "Space: play/pause   →: step   R: restart")
 
     def render(self):
         grid = [[("lock", c) if c else None for c in row] for row in self.colors]
         piece = self.piece
-        if piece and self.target and self.show_target.get() and self.active != self.target:
-            for x, y in piece.cells_at(*self.target):
+        if self.ghost and self.show_target.get() and (self.ghost[0] is not piece or self.ghost[1] != self.active):
+            gp, gs = self.ghost
+            for x, y in gp.cells_at(*gs):
                 if 0 <= y < H and grid[y][x] is None:
-                    grid[y][x] = ("ghost", piece.name)
+                    grid[y][x] = ("ghost", gp.name)
         if piece and self.active:
             for x, y in piece.cells_at(*self.active):
                 if 0 <= y < H:
@@ -385,18 +533,23 @@ class App:
     def _draw_next(self):
         hc = self.hold_canvas
         hc.delete("all")
-        if self.game.hold:
-            s = self.game.hold.states[0]
+        hold, upcoming = self.game.hold, self.game.queue[1:6]
+        if self.human and self.held:
+            hold = self.game.queue[0]
+            if self.game.hold is None:
+                upcoming = self.game.queue[2:7]
+        if hold:
+            s = hold.states[0]
             size = 15
             ox = (74 - (s.maxx - s.minx + 1) * size) / 2
             oy = (74 - (s.maxy - s.miny + 1) * size) / 2
-            c = COLORS[self.game.hold.name]
+            c = COLORS[hold.name]
             for cx, cy in s.cells:
                 x0, y0 = ox + (cx - s.minx) * size, oy + (cy - s.miny) * size
                 hc.create_rectangle(x0 + 1, y0 + 1, x0 + size - 1, y0 + size - 1, fill=c, outline=shade(c, -0.35))
         cv = self.next_canvas
         cv.delete("all")
-        for i, piece in enumerate(self.game.queue[1:6]):
+        for i, piece in enumerate(upcoming):
             size = 15 if i == 0 else 10
             s = piece.states[0]
             w = (s.maxx - s.minx + 1) * size
