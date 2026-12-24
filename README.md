@@ -46,10 +46,10 @@ turns animation off and runs as fast as possible. "Show target" outlines where t
 ## Assumptions
 
 - One hold per piece; no 180° rotation. The search starts just above the stack instead of at spawn.
-- Look-ahead re-scores only the 8 best placements against the next piece.
+- Look-ahead re-scores only the 3 best placements against the next piece (wider made no difference).
 - Pieces spawn above the board; the game ends when no placement fits.
 - Scoring: 100/300/500/800 for 1–4 lines; T-spins 400/800/1200/1600 for 0–3 lines.
 
 Over five 1000-piece games the default (quad strategy, look-ahead and hold on) never topped out and
-99% of its lines came from quads (71% without hold). Hold roughly quadruples the look-ahead work, so
-expect around 10–20 pieces/s; `--no-hold` or `--no-lookahead` are faster.
+99% of its lines came from quads (71% without hold). It runs at roughly 50 pieces/s;
+`--no-hold` or `--no-lookahead` are faster.

@@ -7,11 +7,12 @@ from .moves import legal_moves, apply
 class Solver:
     """strategy: "quad" keeps the rightmost column open for 4-line clears; "survival" just stays low."""
 
-    def __init__(self, weights=None, lookahead=False, strategy="quad", quad=None):
+    def __init__(self, weights=None, lookahead=False, strategy="quad", quad=None, beam=3):
         self.weights = weights or Weights()
         self.lookahead = lookahead
         self.strategy = strategy
         self.quad = quad or QuadParams()
+        self.beam = beam
         self._w = tuple(self.weights.as_list())
 
     def _scorer(self, board):
@@ -46,7 +47,7 @@ class Solver:
             if self.lookahead and upcoming:
                 followers = upcoming + ([held] if can_hold and held is not None else [])
                 scored = []
-                for m, b, s in cands[:8]:
+                for m, b, s in cands[:self.beam]:
                     follow = max((s2 for p in followers for _, _, s2 in self._candidates(b, p, scorer)),
                                  default=-1e9)
                     scored.append((s + follow, m))

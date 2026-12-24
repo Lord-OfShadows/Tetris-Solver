@@ -92,12 +92,18 @@ def stack_features(board, mask=0):
         prev = r
         wm = ~r & full & ((r << 1) | 1) & ((r >> 1) | edge)
         if wm | active:
-            for x in range(w):
-                if wm >> x & 1:
-                    depth[x] += 1
-                    wl += depth[x]
-                elif active >> x & 1:
-                    depth[x] = 0
+            ended = active & ~wm
+            while ended:
+                low = ended & -ended
+                depth[low.bit_length() - 1] = 0
+                ended ^= low
+            bits = wm
+            while bits:
+                low = bits & -bits
+                x = low.bit_length() - 1
+                depth[x] += 1
+                wl += depth[x]
+                bits ^= low
             active = wm
     ct += (full ^ prev).bit_count()
     return rt, ct, hl, wl
