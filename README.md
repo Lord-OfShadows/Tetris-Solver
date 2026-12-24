@@ -22,6 +22,7 @@ python -m tetris_solver --headless --weights=-4.5,3.4,-3.2,-9.3,-7.9,-3.4
 python -m tetris_solver.tune --generations 10          # tune weights with the cross-entropy method
 python -m pytest                                       # tests
 python tools/make_demo.py                              # re-render docs/demo.gif (needs Pillow)
+python tools/bench.py --games 6 --pieces 1000          # seeded games in parallel: survival, quad share, speed
 ```
 
 In the window: Space plays/pauses, → steps one piece, R restarts. The speed slider's last notch
@@ -50,6 +51,6 @@ turns animation off and runs as fast as possible. "Show target" outlines where t
 - Pieces spawn above the board; the game ends when no placement fits.
 - Scoring: 100/300/500/800 for 1–4 lines; T-spins 400/800/1200/1600 for 0–3 lines.
 
-Over five 1000-piece games the default (quad strategy, look-ahead and hold on) never topped out and
+Over five 1000-piece games (`tools/bench.py`) the default (quad strategy, look-ahead and hold on) never topped out and
 99% of its lines came from quads (71% without hold). It runs at roughly 50 pieces/s;
 `--no-hold` or `--no-lookahead` are faster.
