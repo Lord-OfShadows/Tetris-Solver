@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tetris-solver"
+version = "0.1.0"
+description = "A falling-block puzzle AI: SRS spins, a quad-building strategy, hold and a desktop viewer"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest", "pillow"]
+
+[project.scripts]
+tetris-solver = "tetris_solver.__main__:main"
+
+[tool.setuptools]
+packages = ["tetris_solver"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -13,6 +13,8 @@ it playing.
 ## Usage
 
 ```sh
+pip install .                                          # optional: adds a `tetris-solver` command
+pip install -e ".[dev]"                                # for development: pytest and Pillow
 python -m tetris_solver                                # open the window (or double-click "Tetris Solver.pyw")
 python -m tetris_solver --headless --pieces 2000       # run without a window, print stats
 python -m tetris_solver --headless --strategy survival # just stay low, take any clear
