@@ -15,8 +15,8 @@ def test_solver_survives():
 
 def test_tune_smoke():
     from tetris_solver.tune import tune
-    w, f = tune(generations=1, population=4, games=1, max_pieces=30, height=10, log=lambda *_: None)
-    assert len(w.as_list()) == 6 and f >= 0
+    w, q = tune(generations=1, population=3, games=1, pieces=20, lookahead=False, jobs=1, log=lambda *_: None)
+    assert len(w.as_list()) == 6 and q.quad_bonus > 0
 
 
 def test_hold_swaps_pieces():

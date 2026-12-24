@@ -21,7 +21,7 @@ python -m tetris_solver --headless --strategy survival # just stay low, take any
 python -m tetris_solver --headless --no-lookahead      # ignore the next piece (faster, fewer quads)
 python -m tetris_solver --headless --no-hold           # never use the hold slot (faster)
 python -m tetris_solver --headless --weights=-4.5,3.4,-3.2,-9.3,-7.9,-3.4
-python -m tetris_solver.tune --generations 10          # tune weights with the cross-entropy method
+python -m tetris_solver.tune --generations 8           # tune weights and quad settings for score
 python -m pytest                                       # tests
 python tools/make_demo.py                              # re-render docs/demo.gif (needs Pillow)
 python tools/bench.py --games 6 --pieces 1000          # seeded games in parallel: survival, quad share, speed
@@ -48,7 +48,9 @@ your piece (and tells you when it would hold first).
   back to plain survival scoring.
 - `game.py`: game loop with a 7-bag randomizer, a hold slot and scoring.
 - `gui.py`: tkinter window that animates each placement along its key path.
-- `tune.py`: cross-entropy weight search on a short board so games end quickly.
+- `tune.py`: cross-entropy search over the weights and quad settings, maximising average score
+  with the default setup (quad strategy, look-ahead, hold), games run in parallel. An 8-generation
+  run matched but did not beat the current defaults on unseen seeds, so they were kept.
 
 ## Assumptions
 
