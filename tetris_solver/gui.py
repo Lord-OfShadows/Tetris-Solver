@@ -29,6 +29,8 @@ GRAVITY = 0.8
 LOCK_DELAY = 0.5
 SPEEDS = [220, 140, 90, 60, 40, 25, 15, 8, 3, 0]
 FONT = "Segoe UI"
+FIT_RATIO = 0.9  # the window should stay within this share of the screen height
+MIN_SCALE = 0.6  # smallest scale for the side panel's fonts and padding
 
 
 def shade(color, f):
@@ -60,15 +62,38 @@ class App:
         self.hint_text = tk.StringVar(value="")
         self.human = False
 
-        self._build()
+        self.speed.trace_add("write", lambda *_: self._speed_changed())
+        self.options_open = False
+        self._build_fitted()
         self.running = False
         self.epoch = 0
         self.reset()
         self.root.after(16, self.tick)
 
-    def _build(self):
+    def _s(self, n):
+        """Scale a padding or size from the design value by the current layout scale."""
+        return max(1, round(n * self._k))
+
+    def _font(self, size, *style):
+        return (FONT, max(7, round(size * self._k)), *style)
+
+    def _build_fitted(self):
+        """Build the UI at full scale, shrinking the side panel until the window fits the budget."""
+        budget = int(self.root.winfo_screenheight() * FIT_RATIO)
+        k = 1.0
+        while True:
+            self._build(k)
+            self.root.update_idletasks()
+            if self.root.winfo_reqheight() <= budget or k <= MIN_SCALE:
+                break
+            k = round(max(MIN_SCALE, k - 0.05), 2)
+            for child in self.root.winfo_children():
+                child.destroy()
+
+    def _build(self, k):
+        self._k = k
         CELL = max(18, min(34, int((self.root.winfo_screenheight() * 0.8 - 60) / H)))
-        wrap = tk.Frame(self.root, bg=BG, padx=18, pady=18)
+        wrap = tk.Frame(self.root, bg=BG, padx=self._s(18), pady=self._s(18))
         wrap.pack()
 
         self.canvas = tk.Canvas(wrap, width=W * CELL + 8, height=H * CELL + 8,
@@ -93,85 +118,100 @@ class App:
         self.overlay = self.canvas.create_text(cx, 4 + H * CELL / 2, text="", fill=TEXT,
                                                font=(FONT, 22, "bold"), justify="center")
 
-        side = tk.Frame(wrap, bg=BG, padx=18)
+        side = tk.Frame(wrap, bg=BG, padx=self._s(18))
         side.grid(row=0, column=1, sticky="n")
 
         top = tk.Frame(side, bg=BG)
-        top.pack(fill="x", pady=(0, 12))
+        top.pack(fill="x", pady=(0, self._s(12)))
         for col, text in ((0, "HOLD"), (1, "NEXT")):
-            tk.Label(top, text=text, bg=BG, fg=MUTED, font=(FONT, 9, "bold")).grid(row=0, column=col, sticky="w")
+            tk.Label(top, text=text, bg=BG, fg=MUTED, font=self._font(9, "bold")).grid(row=0, column=col, sticky="w")
         self.hold_canvas = tk.Canvas(top, width=74, height=74, bg=PANEL, highlightthickness=0)
         self.hold_canvas.grid(row=1, column=0, pady=(4, 0), padx=(0, 8))
         self.next_canvas = tk.Canvas(top, width=240, height=74, bg=PANEL, highlightthickness=0)
         self.next_canvas.grid(row=1, column=1, pady=(4, 0))
 
-        stats = tk.Frame(side, bg=PANEL, padx=12, pady=10)
+        stats = tk.Frame(side, bg=PANEL, padx=self._s(12), pady=self._s(10))
         stats.pack(fill="x")
         big = [("Score", "score"), ("Lines", "lines"), ("Pieces", "pieces")]
         for i, (name, key) in enumerate(big):
-            tk.Label(stats, text=name, bg=PANEL, fg=MUTED, font=(FONT, 9)).grid(row=i, column=0, sticky="w")
+            tk.Label(stats, text=name, bg=PANEL, fg=MUTED, font=self._font(9)).grid(row=i, column=0, sticky="w")
             tk.Label(stats, textvariable=self.stats[key], bg=PANEL, fg=TEXT,
-                     font=(FONT, 14, "bold")).grid(row=i, column=1, sticky="e", padx=(20, 0))
+                     font=self._font(14, "bold")).grid(row=i, column=1, sticky="e", padx=(self._s(20), 0))
         small = [("Singles", "c1"), ("Doubles", "c2"), ("Triples", "c3"), ("Quads", "c4"),
                  ("T-spins", "tspins"), ("Pieces/s", "pps")]
-        grid = tk.Frame(stats, bg=PANEL, pady=6)
+        grid = tk.Frame(stats, bg=PANEL, pady=self._s(6))
         grid.grid(row=len(big), column=0, columnspan=2, sticky="ew")
         for i, (name, key) in enumerate(small):
             r, c = divmod(i, 2)
-            tk.Label(grid, text=name, bg=PANEL, fg=MUTED, font=(FONT, 9)).grid(row=r, column=c * 2, sticky="w")
-            tk.Label(grid, textvariable=self.stats[key], bg=PANEL, fg=TEXT, font=(FONT, 10)).grid(
-                row=r, column=c * 2 + 1, sticky="e", padx=(6, 14 if c == 0 else 0))
+            tk.Label(grid, text=name, bg=PANEL, fg=MUTED, font=self._font(9)).grid(row=r, column=c * 2, sticky="w")
+            tk.Label(grid, textvariable=self.stats[key], bg=PANEL, fg=TEXT, font=self._font(10)).grid(
+                row=r, column=c * 2 + 1, sticky="e", padx=(self._s(6), self._s(14) if c == 0 else 0))
         for c in range(4):
             grid.columnconfigure(c, weight=1)
         stats.columnconfigure(1, weight=1)
 
-        ctl = tk.Frame(side, bg=BG, pady=12)
+        ctl = tk.Frame(side, bg=BG, pady=self._s(12))
         ctl.pack(fill="x")
         self.play_btn = self._button(ctl, "Play", self.toggle)
-        self.play_btn.grid(row=0, column=0, sticky="ew", padx=(0, 4))
-        self._button(ctl, "Step", self.step_once).grid(row=0, column=1, sticky="ew", padx=4)
-        self._button(ctl, "Restart", self.reset).grid(row=0, column=2, sticky="ew", padx=(4, 0))
+        self.play_btn.grid(row=0, column=0, sticky="ew", padx=(0, self._s(4)))
+        self._button(ctl, "Step", self.step_once).grid(row=0, column=1, sticky="ew", padx=self._s(4))
+        self._button(ctl, "Restart", self.reset).grid(row=0, column=2, sticky="ew", padx=(self._s(4), 0))
         self.mode_btn = self._button(ctl, "You play (AI hints)", self.toggle_mode)
-        self.mode_btn.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        self.mode_btn.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(self._s(8), 0))
         for c in range(3):
             ctl.columnconfigure(c, weight=1)
 
         head = tk.Frame(side, bg=BG)
         head.pack(fill="x")
-        tk.Label(head, text="SPEED", bg=BG, fg=MUTED, font=(FONT, 9, "bold")).pack(side="left")
-        self.speed_label = tk.Label(head, bg=BG, fg=TEXT, font=(FONT, 9))
+        tk.Label(head, text="SPEED", bg=BG, fg=MUTED, font=self._font(9, "bold")).pack(side="left")
+        self.speed_label = tk.Label(head, bg=BG, fg=TEXT, font=self._font(9))
         self.speed_label.pack(side="right")
-        self.speed.trace_add("write", lambda *_: self._speed_changed())
         tk.Scale(side, from_=1, to=len(SPEEDS), orient="horizontal", variable=self.speed,
                  showvalue=False, bg="#4b5263", fg=TEXT, troughcolor=PANEL, highlightthickness=0,
-                 activebackground=ACCENT, sliderrelief="flat", sliderlength=22, width=12,
-                 bd=0).pack(fill="x", pady=(2, 8))
+                 activebackground=ACCENT, sliderrelief="flat", sliderlength=self._s(22), width=self._s(12),
+                 bd=0).pack(fill="x", pady=(self._s(2), self._s(8)))
         self._speed_changed()
 
+        self.options_btn = self._button(side, "Options ▸", self._toggle_options)
+        self.options_btn.pack(fill="x", pady=(0, self._s(8)))
+        self.options_frame = tk.Frame(side, bg=BG)
         for text, var in (("Animate moves", self.animate), ("Show target / hint", self.show_target),
                           ("Look ahead (next piece)", self.lookahead), ("Build for quads", self.quads),
                           ("Use hold", self.use_hold)):
-            tk.Checkbutton(side, text=text, variable=var, bg=BG, fg=TEXT, selectcolor=PANEL,
-                           activebackground=BG, activeforeground=TEXT, font=(FONT, 10),
+            tk.Checkbutton(self.options_frame, text=text, variable=var, bg=BG, fg=TEXT, selectcolor=PANEL,
+                           activebackground=BG, activeforeground=TEXT, font=self._font(10),
                            command=self._options_changed, anchor="w").pack(fill="x")
+        self._apply_options_state()
 
-        seed = tk.Frame(side, bg=BG, pady=8)
+        seed = tk.Frame(side, bg=BG, pady=self._s(8))
         seed.pack(fill="x")
-        tk.Label(seed, text="Seed", bg=BG, fg=MUTED, font=(FONT, 9)).pack(side="left")
+        tk.Label(seed, text="Seed", bg=BG, fg=MUTED, font=self._font(9)).pack(side="left")
         tk.Entry(seed, textvariable=self.seed_text, width=10, bg=PANEL, fg=TEXT, insertbackground=TEXT,
-                 relief="flat", font=(FONT, 10)).pack(side="left", padx=8)
-        tk.Label(side, textvariable=self.hint_text, bg=BG, fg=ACCENT, font=(FONT, 9, "bold")).pack(anchor="w")
-        tk.Label(side, textvariable=self.status, bg=BG, fg=MUTED, font=(FONT, 9), justify="left").pack(anchor="w")
+                 relief="flat", font=self._font(10)).pack(side="left", padx=self._s(8))
+        tk.Label(side, textvariable=self.hint_text, bg=BG, fg=ACCENT, font=self._font(9, "bold")).pack(anchor="w")
+        tk.Label(side, textvariable=self.status, bg=BG, fg=MUTED, font=self._font(9), justify="left").pack(anchor="w")
 
         self.root.bind("<KeyPress>", self._key)
+
+    def _toggle_options(self):
+        self.options_open = not self.options_open
+        self._apply_options_state()
+
+    def _apply_options_state(self):
+        if self.options_open:
+            self.options_frame.pack(fill="x", after=self.options_btn)
+            self.options_btn.config(text="Options ▾")
+        else:
+            self.options_frame.pack_forget()
+            self.options_btn.config(text="Options ▸")
 
     def _label(self, parent, text):
         tk.Label(parent, text=text, bg=BG, fg=MUTED, font=(FONT, 9, "bold")).pack(anchor="w")
 
     def _button(self, parent, text, cmd):
         return tk.Button(parent, text=text, command=cmd, bg=PANEL, fg=TEXT, activebackground=GRID,
-                         activeforeground=TEXT, relief="flat", bd=0, padx=10, pady=6,
-                         font=(FONT, 10, "bold"), cursor="hand2")
+                         activeforeground=TEXT, relief="flat", bd=0, padx=self._s(10), pady=self._s(6),
+                         font=self._font(10, "bold"), cursor="hand2")
 
     def reset(self):
         self.epoch += 1
